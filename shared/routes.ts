@@ -129,11 +129,53 @@ export const api = {
           totalApps: z.number(),
           pendingApps: z.number(),
           totalUsers: z.number(),
+          realVisits: z.number(),
+          realDownloads: z.number(),
+          fakeVisits: z.number(),
+          fakeDownloads: z.number()
         }),
         403: errorSchemas.unauthorized,
       },
     },
   },
+  settings: {
+    get: {
+      method: 'GET' as const,
+      path: '/api/settings' as const,
+      responses: {
+        200: z.any(), // SiteSettings type
+      },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/settings' as const,
+      input: z.object({
+        appName: z.string().optional(),
+        appPhoto: z.string().optional(),
+        primaryColor: z.string().optional(),
+        secondaryColor: z.string().optional(),
+        accentColor: z.string().optional(),
+        themePreset: z.string().optional(),
+        backgroundEffect: z.string().optional(),
+        fakeVisitsOffset: z.number().optional(),
+        fakeDownloadsOffset: z.number().optional(),
+      }),
+      responses: {
+        200: z.any(),
+        403: errorSchemas.unauthorized,
+      },
+    },
+    incrementVisits: {
+      path: "/api/visits/increment",
+      method: "POST" as const
+    }
+  },
+  stats: {
+    incrementDownload: {
+      path: "/api/apps/:id/download",
+      method: "POST" as const
+    }
+  }
 };
 
 export function buildUrl(path: string, params?: Record<string, string | number>): string {

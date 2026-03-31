@@ -96,30 +96,9 @@ export function useAdminStats() {
   return useQuery({
     queryKey: ['admin-stats'],
     queryFn: async () => {
-      const { count: totalApps, error: appsError } = await supabase
-        .from('apps')
-        .select('*', { count: 'exact', head: true });
-
-      if (appsError) throw appsError;
-
-      const { count: pendingApps, error: pendingError } = await supabase
-        .from('apps')
-        .select('*', { count: 'exact', head: true })
-        .eq('status', 'pending');
-
-      if (pendingError) throw pendingError;
-
-      const { count: totalUsers, error: usersError } = await supabase
-        .from('users')
-        .select('*', { count: 'exact', head: true });
-
-      if (usersError) throw usersError;
-
-      return {
-        totalApps: totalApps || 0,
-        pendingApps: pendingApps || 0,
-        totalUsers: totalUsers || 0
-      };
+      const res = await fetch("/api/admin/stats");
+      if (!res.ok) throw new Error("Failed to fetch admin stats");
+      return res.json();
     },
   });
 }
@@ -143,7 +122,7 @@ export function useCreateApp() {
         pwa_url: data.pwa_url,
         category: data.category,
         screenshots: data.screenshots || [],  // ✅ Fix: Send array directly for Supabase
-        status: user.role === 'admin' ? 'approved' : 'pending',
+        status: user.role === 'super_admin' ? 'approved' : 'pending',
         developer_id: user.id,
         apk_url: data.apk_url,
         file_size: data.fileSize,
@@ -200,6 +179,101 @@ export function useUpdateAppStatus() {
     onError: (error: Error) => {
       toast({
         title: "Update failed",
+        description: error.message,
+        variant: "destructive"
+      });
+    },
+  });
+}
+// --- Admin Specific Hooks ---
+
+// Fetch all users (Super Admin only)
+export function useUsers() {
+  return useQuery({
+    queryKey: ['admin', 'users'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('users')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data || [];
+    },
+  });
+}
+
+// Fetch all apps regardless of status (Super Admin only)
+export function useAllApps() {
+  return useQuery({
+    queryKey: ['admin', 'all-apps'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('apps')
+        .select('*, developer:users(name)')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return (data || []).map(mapApp);
+    },
+  });
+}
+// Update user role (Super Admin only)
+export function useUpdateUserRole() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, role }: { id: string; role: string }) => {
+      const { data, error } = await supabase
+        .from('users')
+        .update({ role })
+        .eq('id', id)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      toast({ title: "User Role Updated" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Update failed",
+        description: error.message,
+        variant: "destructive"
+      });
+    },
+  });
+}
+
+// Delete app (Super Admin or Owner)
+export function useDeleteApp() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: string | number) => {
+      const { error } = await supabase
+        .from('apps')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['apps'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'all-apps'] });
+      queryClient.invalidateQueries({ queryKey: ['my-apps'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
+      toast({ title: "Tool deleted permanently" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Delete failed",
         description: error.message,
         variant: "destructive"
       });

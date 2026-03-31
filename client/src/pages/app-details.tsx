@@ -24,6 +24,9 @@ export default function AppDetails() {
   const handleInstall = () => {
     setInstallState("installing");
 
+    // Increment download count
+    fetch(`/api/apps/${id}/download`, { method: "POST" }).catch(err => console.error("Download increment failed", err));
+
     // Simulate install delay
     setTimeout(() => {
       setInstallState("installed");
@@ -161,7 +164,7 @@ export default function AppDetails() {
               </div>
               <div className="flex justify-between py-2 border-b border-white/5">
                 <span className="text-muted-foreground">Downloads</span>
-                <span>10k+</span>
+                <span>{app.downloads > 0 ? (app.downloads >= 1000 ? (app.downloads / 1000).toFixed(1) + 'k+' : app.downloads) : '0'}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-white/5">
                 <span className="text-muted-foreground">Size</span>

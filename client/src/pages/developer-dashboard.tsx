@@ -1,8 +1,8 @@
 
 import { useAuth } from "@/hooks/use-auth";
-import { useMyApps } from "@/hooks/use-apps";
+import { useMyApps, useDeleteApp } from "@/hooks/use-apps";
 import { Link, useLocation } from "wouter";
-import { PlusCircle, Loader2, LayoutGrid, BarChart3, Settings } from "lucide-react";
+import { PlusCircle, Loader2, LayoutGrid, BarChart3, Settings, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -13,13 +13,14 @@ export default function DeveloperDashboard() {
     const { user } = useAuth();
     const [location, setLocation] = useLocation();
     const { data: myApps, isLoading } = useMyApps();
+    const { mutate: deleteApp } = useDeleteApp();
 
     if (!user) {
         setLocation("/auth");
         return null;
     }
 
-    if (user.role !== 'admin') {
+    if (user.role !== 'admin' && user.role !== 'super_admin') {
         setLocation("/");
         return null;
     }
@@ -37,9 +38,16 @@ export default function DeveloperDashboard() {
                     <h1 className="text-3xl font-display font-bold">Developer Dashboard</h1>
                     <p className="text-muted-foreground">Manage your apps and view performance</p>
                 </div>
-                <Button onClick={() => setLocation("/submit?mode=pwa")} className="bg-primary text-black hover:bg-primary/90">
-                    <PlusCircle className="mr-2 h-4 w-4" /> UPLOAD PWA
-                </Button>
+                <div className="flex gap-2">
+                    {user.role === 'super_admin' && (
+                        <Button variant="outline" onClick={() => setLocation("/console")} className="border-primary/20 text-primary hover:bg-primary/5">
+                            SUPER ADMIN CONSOLE
+                        </Button>
+                    )}
+                    <Button onClick={() => setLocation("/submit?mode=pwa")} className="bg-primary text-black hover:bg-primary/90">
+                        <PlusCircle className="mr-2 h-4 w-4" /> UPLOAD PWA
+                    </Button>
+                </div>
             </div>
 
             {/* Stats Overview */}
@@ -72,13 +80,13 @@ export default function DeveloperDashboard() {
                 </div>
 
                 <TabsContent value="all" className="space-y-4">
-                    <AppGrid apps={myApps} isLoading={isLoading} />
+                    <AppGrid apps={myApps} isLoading={isLoading} onDelete={deleteApp} />
                 </TabsContent>
                 <TabsContent value="live" className="space-y-4">
-                    <AppGrid apps={publishedApps} isLoading={isLoading} emptyMessage="No live apps yet." />
+                    <AppGrid apps={publishedApps} isLoading={isLoading} emptyMessage="No live apps yet." onDelete={deleteApp} />
                 </TabsContent>
                 <TabsContent value="pending" className="space-y-4">
-                    <AppGrid apps={pendingApps} isLoading={isLoading} emptyMessage="No pending apps." />
+                    <AppGrid apps={pendingApps} isLoading={isLoading} emptyMessage="No pending apps." onDelete={deleteApp} />
                 </TabsContent>
             </Tabs>
 
@@ -102,7 +110,7 @@ function StatsCard({ title, value, icon }: { title: string, value: number, icon:
     );
 }
 
-function AppGrid({ apps, isLoading, emptyMessage = "You haven't submitted any apps yet." }: { apps: any[] | undefined, isLoading: boolean, emptyMessage?: string }) {
+function AppGrid({ apps, isLoading, emptyMessage = "You haven't submitted any apps yet.", onDelete }: { apps: any[] | undefined, isLoading: boolean, emptyMessage?: string, onDelete: (id: string | number) => void }) {
     if (isLoading) {
         return (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -131,32 +139,48 @@ function AppGrid({ apps, isLoading, emptyMessage = "You haven't submitted any ap
                     className="group relative"
                 >
                     <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-purple-500/20 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                    <Link href={`/app/${app.id}`}>
-                        <Card className="glass border-white/10 h-full hover:border-primary/50 transition-colors cursor-pointer relative z-10">
-                            <CardHeader className="flex flex-row items-center gap-4">
-                                <div className="w-12 h-12 rounded-lg bg-muted overflow-hidden shrink-0 border border-white/10">
-                                    <img src={app.iconUrl} alt={app.name} className="w-full h-full object-cover" />
-                                </div>
-                                <div className="flex-1 overflow-hidden">
-                                    <CardTitle className="text-lg truncate">{app.name}</CardTitle>
-                                    <CardDescription className="truncate">{app.category}</CardDescription>
-                                </div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="flex items-center justify-between mt-2">
-                                    <Badge variant={
-                                        app.status === 'approved' ? 'default' :
-                                            app.status === 'rejected' ? 'destructive' : 'secondary'
-                                    }>
-                                        {app.status === 'approved' ? 'Live' : app.status}
-                                    </Badge>
-                                    <span className="text-xs text-muted-foreground">
-                                        {new Date(app.createdAt || Date.now()).toLocaleDateString()}
-                                    </span>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </Link>
+                    <Card className="glass border-white/10 h-full hover:border-primary/50 transition-colors relative z-10 overflow-hidden">
+                        <Link href={`/app/${app.id}`}>
+                            <div className="cursor-pointer">
+                                <CardHeader className="flex flex-row items-center gap-4 pb-2">
+                                    <div className="w-12 h-12 rounded-lg bg-muted overflow-hidden shrink-0 border border-white/10">
+                                        <img src={app.iconUrl} alt={app.name} className="w-full h-full object-cover" />
+                                    </div>
+                                    <div className="flex-1 overflow-hidden">
+                                        <CardTitle className="text-lg truncate">{app.name}</CardTitle>
+                                        <CardDescription className="truncate">{app.category}</CardDescription>
+                                    </div>
+                                </CardHeader>
+                            </div>
+                        </Link>
+                        <CardContent>
+                            <div className="flex items-center justify-between mt-2">
+                                <Badge variant={
+                                    app.status === 'approved' ? 'default' :
+                                        app.status === 'rejected' ? 'destructive' : 'secondary'
+                                }>
+                                    {app.status === 'approved' ? 'Live' : app.status}
+                                </Badge>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-red-500 hover:bg-red-500/10 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (confirm(`Delete ${app.name} permanently?`)) {
+                                            onDelete(app.id);
+                                        }
+                                    }}
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                            <div className="text-[10px] text-muted-foreground mt-2">
+                                ID: {app.id}
+                            </div>
+                        </CardContent>
+                    </Card>
                 </motion.div>
             ))}
         </div>

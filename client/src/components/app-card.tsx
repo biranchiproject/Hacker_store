@@ -49,8 +49,8 @@ export function AppCard({ app }: { app: AppResponse }) {
           <span className="text-xs font-medium text-muted-foreground px-2 py-1 rounded-md bg-muted/50 border border-white/5">
             {app.category}
           </span>
-          <span className="text-xs font-semibold text-primary group-hover:underline decoration-primary underline-offset-4">
-            View Details
+          <span className="text-xs font-semibold text-primary group-hover:underline decoration-primary underline-offset-4 tracking-wider">
+            [ USE TOOL ]
           </span>
         </div>
       </motion.div>

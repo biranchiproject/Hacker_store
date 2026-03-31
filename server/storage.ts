@@ -1,4 +1,4 @@
-import { users, apps, type User, type InsertUser, type App, type InsertApp } from "@shared/schema";
+import { users, apps, siteSettings, type User, type InsertUser, type App, type InsertApp, type SiteSettings } from "@shared/schema";
 import { db } from "./db";
 import { eq, like, and, desc, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
@@ -10,6 +10,7 @@ export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>; // username is email
   createUser(user: InsertUser): Promise<User>;
+  updateUserRole(id: string, role: string): Promise<User | undefined>;
 
   // App operations
   getApp(id: string): Promise<App | undefined>;
@@ -20,6 +21,12 @@ export interface IStorage {
 
   // Admin operations
   getStats(): Promise<{ totalApps: number; pendingApps: number; totalUsers: number }>;
+
+  // Site settings operations
+  getSiteSettings(): Promise<SiteSettings | undefined>;
+  updateSiteSettings(settings: Partial<SiteSettings>): Promise<SiteSettings | undefined>;
+  incrementVisits(): Promise<void>;
+  incrementAppDownloads(appId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -119,6 +126,41 @@ export class DatabaseStorage implements IStorage {
       pendingApps: Number(appStats?.pending || 0),
       totalUsers: Number(userStats?.total || 0)
     };
+  }
+
+  async updateUserRole(id: string, role: string): Promise<User | undefined> {
+    const [updatedUser] = await db
+      .update(users)
+      .set({ role: role as any })
+      .where(eq(users.id, id))
+      .returning();
+    return updatedUser;
+  }
+
+  async getSiteSettings(): Promise<SiteSettings | undefined> {
+    const [settings] = await db.select().from(siteSettings).where(eq(siteSettings.id, 1));
+    return settings;
+  }
+
+  async updateSiteSettings(insertSettings: Partial<SiteSettings>): Promise<SiteSettings | undefined> {
+    const [updatedSettings] = await db
+      .update(siteSettings)
+      .set({ ...insertSettings, updatedAt: sql`CURRENT_TIMESTAMP` })
+      .where(eq(siteSettings.id, 1))
+      .returning();
+    return updatedSettings;
+  }
+
+  async incrementVisits(): Promise<void> {
+    await db.update(siteSettings)
+      .set({ totalVisits: sql`${siteSettings.totalVisits} + 1` })
+      .where(eq(siteSettings.id, 1));
+  }
+
+  async incrementAppDownloads(appId: string): Promise<void> {
+    await db.update(apps)
+      .set({ downloads: sql`${apps.downloads} + 1` })
+      .where(eq(apps.id, appId));
   }
 }
 

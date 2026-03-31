@@ -1,6 +1,54 @@
-node_modules
-dist
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage
+
+# Production
+dist/
+build/
+server/public/
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Database
+local.db
+local.db.bak
+*.sqlite
+*.sqlite-journal
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+error.log
+err.log
+build_error.log
+tsc_error.log
+
+# Editor & OS
 .DS_Store
-server/public
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Project specifics
 vite.config.ts.*
 *.tar.gz
+debug.txt
+errors.txt
+db_error.txt
+tsc_output.txt
+apps.txt
